@@ -18,6 +18,10 @@ select.lang{border:1px solid var(--line);background:var(--card);border-radius:24
 .hero h1{font-family:Georgia,serif;font-weight:400;font-size:30px;letter-spacing:.18em}
 .hero p{color:var(--mut);font-size:14px;line-height:1.55;margin-top:10px}
 .hero .rule{width:56px;height:1px;background:var(--gold);margin:14px auto 0}
+.geo{margin:0 16px 14px;padding:18px 20px;border-radius:20px;background:linear-gradient(160deg,#fffdf8,#f6ecdb);border:1px solid var(--line)}
+.geo h2{font-family:Georgia,serif;font-weight:400;font-size:17px;letter-spacing:.06em;text-align:center;margin-bottom:10px}
+.geo p{font-size:13.5px;line-height:1.65;color:#3d382f;margin-top:8px}
+.geo .rule{width:56px;height:1px;background:var(--gold);margin:12px auto 0}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 12px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{white-space:nowrap;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;padding:8px 14px;font-size:13px;cursor:pointer}
@@ -80,6 +84,7 @@ nav button.on{color:var(--ink)}
 
 <section id="v-home" class="view on">
  <div class="hero"><h1>AKENORA</h1><p id="heroTxt"></p><div class="rule"></div></div>
+ <div class="geo" id="geoTxt"></div>
  <div class="chips" id="chips"></div>
  <h2 class="sec" id="catTitle"></h2>
  <div class="grid" id="grid"></div>
@@ -143,6 +148,10 @@ en:{btn:"🛍 Buy per piece",per:"/pc",excl:"excluding delivery, delivery calcul
  blocked:"🌸 Your retail order is below the $100 minimum. Delivery is charged by box weight and volume: one item pays for the whole box. Add items up to $100–200 — the same box carries more and every item costs less.",
  retail:"retail",pcs:"pcs",goods:"Goods",ship:"Delivery",totalD:"Total incl. delivery",shipUnknown:"to confirm with manager",packs:"packs",perHead:"Per piece"}};
 const rt=()=>RT[lang]||RT.en;
+// Delivery geography (owner-approved 2026-12-28): RU/TJ full, others EN essence.
+const GEO_TXT={ru:"🌍 Доставка и география AKENORA\n\nВладелец AKENORA — уроженец Таджикистана, поэтому направление Япония → Таджикистан проработано в первую очередь: цены в каталоге уже включают доставку в Таджикистан, и вы сразу видите итоговую стоимость.\n\nЕсли вы из другой страны Центральной Азии — Казахстана, Узбекистана, Кыргызстана — мы с удовольствием отправим товар и вам. Для этих направлений мы работаем индивидуально: подберём оптимальный маршрут и рассчитаем доставку под ваш заказ и город, после чего подтвердим итоговую цену до оплаты. По мере роста числа клиентов из соседних стран мы будем открывать для них готовые маршруты с фиксированными ценами, как сейчас для Таджикистана.\n\nПросто напишите нам страну и город — и мы предложим лучший вариант.",tj:"🌍 Расонидан ва географияи AKENORA\n\nСоҳиби AKENORA зодаи Тоҷикистон аст, бинобар ин самти Ҷопон → Тоҷикистон дар навбати аввал коркард шудааст: нархҳо дар каталог аллакай расонидан ба Тоҷикистонро дар бар мегиранд ва шумо фавран арзиши ниҳоиро мебинед.\n\nАгар шумо аз кишвари дигари Осиёи Марказӣ — Қазоқистон, Ӯзбекистон ё Қирғизистон — бошед, мо бо камоли майл молро ба шумо низ мефиристем. Барои ин самтҳо мо инфиродӣ кор мекунем: масири беҳтаринро интихоб мекунем ва расониданро мувофиқи фармоиш ва шаҳри шумо ҳисоб мекунем, баъд арзиши ниҳоиро пеш аз пардохт тасдиқ мекунем. Бо афзоиши шумораи мизоҷон аз кишварҳои ҳамсоя, мо барои онҳо масирҳои тайёр бо нархҳои собитро мекушоем, чунон ки ҳоло барои Тоҷикистон ҳаст.\n\nТанҳо кишвар ва шаҳри худро ба мо нависед — ва мо варианти беҳтаринро пешниҳод мекунем.",en:"🌍 Delivery & geography of AKENORA\n\nCatalog prices include delivery to Tajikistan — the owner's home country, so the Japan → Tajikistan route is set up first and you see the final cost right away.\n\nFor Kazakhstan, Uzbekistan and Kyrgyzstan we work individually: we choose the best route, calculate delivery for your order and city, and confirm the final price before payment. As more clients from neighbouring countries join, we will open ready routes with fixed prices for them too, as we already have for Tajikistan.\n\nJust tell us your country and city — and we will offer the best option."};
+function renderGeo(){const txt=GEO_TXT[lang]||GEO_TXT.en;const parts=txt.split("\n\n");$("geoTxt").innerHTML="<h2>"+esc(parts[0])+"</h2>"+parts.slice(1).map(p=>"<p>"+esc(p)+"</p>").join("")+'<div class="rule"></div>'}
+
 
 // Display-name cleanup (owner screenshot 2026-12-28): catalog names repeat
 // the size fragment twice, second time broken («130 г × 3 шт. 130 г × 3 ш т.»).
@@ -197,7 +206,7 @@ jp:{nav:"\u6ce8\u6587",title:"\ud83d\udce6 \u6ce8\u6587\u306f\u3069\u3053\u3067\
 function renderTrack(){const x=TR[lang]||TR.ru;$("trackForm").innerHTML=`<h2 class="sec" style="margin:18px 0 12px">${esc(x.title)}</h2><div class="hero" style="margin:0"><p>${esc(x.text)}</p><div class="rule"></div></div><a class="cta gold" style="text-align:center;text-decoration:none" href="https://t.me/Akenora_bot?start=track">${esc(x.btn)}</a>`}
 function setLang(l){lang=l;$("lang").value=l;applyI18n()}
 function applyI18n(){
- $("heroTxt").textContent=t("hero");$("q").placeholder=t("search");$("catTitle").textContent=t("catalog");
+ $("heroTxt").textContent=t("hero");renderGeo();$("q").placeholder=t("search");$("catTitle").textContent=t("catalog");
  $("cartTitle").textContent=t("cart");$("noRes").textContent=t("nores");
  $("chips").innerHTML=[`<button class="chip ${cat<0?"on":""}" onclick="setCat(-1)">${esc(t("all"))}</button>`]
   .concat(D.cats.map((c,i)=>`<button class="chip ${cat===i?"on":""}" onclick="setCat(${i})">${esc(c)}</button>`)).join("");
