@@ -95,7 +95,8 @@ select.lang{border-color:var(--line)}
 .headline h1{font-size:clamp(34px,10vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.04;margin:8px 0 6px;text-shadow:0 2px 18px rgba(100,60,30,.45)}
 .headline p{font-size:12.5px;text-shadow:0 1px 8px rgba(90,55,25,.6)}
 .counter{position:relative;z-index:4;margin-top:16px}
-.belt-viewport{overflow:hidden;padding-top:6px}
+.belt-viewport{overflow:hidden;padding-top:6px;touch-action:pan-y;cursor:grab}
+.wood{touch-action:pan-y;cursor:grab}
 .belt{display:flex;width:max-content;will-change:transform;transform:translate3d(0,0,0)}
 .slot{width:118px;flex:0 0 118px;text-align:center;padding:0 4px 2px;position:relative;z-index:2;cursor:pointer}
 .slot .prod{height:128px;display:flex;align-items:flex-end;justify-content:center}
@@ -194,7 +195,7 @@ nav button.on{color:var(--pink)}
   <div class="counter">
    <div class="now-serving" id="hdServing"></div>
    <div class="belt-viewport" id="beltVp"><div class="belt" id="belt"></div></div>
-   <div class="wood"><div class="labels"><div class="belt" id="labels"></div></div></div>
+   <div class="wood" id="beltWood"><div class="labels"><div class="belt" id="labels"></div></div></div>
   </div>
  </div>
  <div class="ritual">
@@ -523,15 +524,41 @@ function updateBeltLabels(){if(!$("labels"))return;const labels=BELT_IDX.map(bel
    belt on entry, moving only after opening a product and going back).
    rAF loop + interval watchdog fallback, started immediately on render. */
 let beltX=0,beltLastTs=0,beltLastTick=0,beltStarted=false;
+let beltDrag=null,beltSuppressClickUntil=0;
+function beltHalf(){const b=$("belt");return b?b.scrollWidth/2:0}
+function beltApply(){const half=beltHalf();if(!(half>0))return;
+ beltX=((beltX%half)+half)%half;
+ const tr="translate3d("+(-beltX)+"px,0,0)";
+ $("belt").style.transform=tr;
+ const l=$("labels");if(l)l.style.transform=tr;}
 function beltStep(now){
  const dt=beltLastTs?Math.min(120,now-beltLastTs):16;
  beltLastTs=now;beltLastTick=now;
- const b=$("belt");if(!b)return;
- const half=b.scrollWidth/2;if(!(half>0))return;
- beltX=(beltX+dt*0.013)%half;
- const tr="translate3d("+(-beltX)+"px,0,0)";
- b.style.transform=tr;
- const l=$("labels");if(l)l.style.transform=tr;
+ if(beltDrag)return;
+ if(!(beltHalf()>0))return;
+ beltX+=dt*0.013;beltApply();
+}
+/* Finger drag: belt follows the finger both ways; on release the automatic
+   right-to-left motion resumes. A real drag (>8px) suppresses the click so
+   it neither opens a product nor presses add-to-cart. */
+function initBeltDrag(){
+ ["beltVp","beltWood"].forEach(id=>{const el=$(id);if(!el||el.dataset.drag)return;el.dataset.drag="1";
+  el.addEventListener("pointerdown",e=>{
+   beltDrag={id:e.pointerId,x0:e.clientX,bx:beltX,moved:false};
+   try{el.setPointerCapture(e.pointerId)}catch(err){}});
+  el.addEventListener("pointermove",e=>{
+   if(!beltDrag||e.pointerId!==beltDrag.id)return;
+   const dx=e.clientX-beltDrag.x0;
+   if(Math.abs(dx)>8)beltDrag.moved=true;
+   if(beltDrag.moved){beltX=beltDrag.bx-dx;beltApply()}});
+  const end=e=>{if(!beltDrag||e.pointerId!==beltDrag.id)return;
+   if(beltDrag.moved)beltSuppressClickUntil=Date.now()+350;
+   beltDrag=null;beltLastTs=0;};
+  el.addEventListener("pointerup",end);
+  el.addEventListener("pointercancel",end);
+  el.addEventListener("click",e=>{
+   if(Date.now()<beltSuppressClickUntil){e.preventDefault();e.stopPropagation()}},true);
+ });
 }
 function beltLoop(ts){beltStep(ts);requestAnimationFrame(beltLoop)}
 function startBelt(){
@@ -560,7 +587,7 @@ function renderBoutique(){
  $("belt").innerHTML=slots+slots;$("labels").innerHTML=labels+labels;
  $("trustBox").innerHTML=`<h3>${esc(x.trustH)}</h3>${esc(t("hero"))}<br><br>${esc(x.trustP)}`;
  $("shopFoot").innerHTML=`AKENORA JAPAN<br><a href="https://t.me/Akenora_bot">Telegram @Akenora_bot</a> · Instagram DM · <a href="https://wa.me/817089536964">WhatsApp +81 70-8953-6964</a>`;
- updateRitual();startBelt();
+ updateRitual();initBeltDrag();startBelt();
 }
 function updateRitual(){
  if(!$("ritualSum"))return;
