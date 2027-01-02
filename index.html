@@ -96,10 +96,7 @@ select.lang{border-color:var(--line)}
 .headline p{font-size:12.5px;text-shadow:0 1px 8px rgba(90,55,25,.6)}
 .counter{position:relative;z-index:4;margin-top:16px}
 .belt-viewport{overflow:hidden;padding-top:6px}
-.belt{display:flex;width:max-content;animation:beltmove 72s linear infinite;animation-play-state:running!important;-webkit-animation:beltmove 72s linear infinite;will-change:transform}
-@keyframes beltmove{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
-@-webkit-keyframes beltmove{from{-webkit-transform:translate3d(0,0,0)}to{-webkit-transform:translate3d(-50%,0,0)}}
-@media (prefers-reduced-motion:reduce){.belt{animation:beltmove 72s linear infinite!important;animation-play-state:running!important}}
+.belt{display:flex;width:max-content;will-change:transform;transform:translate3d(0,0,0)}
 .slot{width:118px;flex:0 0 118px;text-align:center;padding:0 4px 2px;position:relative;z-index:2;cursor:pointer}
 .slot .prod{height:128px;display:flex;align-items:flex-end;justify-content:center}
 .slot .prod img{height:128px;width:auto;max-width:104px;object-fit:contain;background:#fffdf8;border:1px solid rgba(185,141,94,.5);border-radius:14px;padding:5px;box-sizing:border-box;opacity:1;box-shadow:0 10px 16px rgba(100,60,30,.28)}
@@ -521,6 +518,33 @@ function beltLabel(i){const p=D.p[i],u=retailUnit(p);const pr=u!=null?usd(u)+esc
  :`<button type="button" class="belt-add" onclick="beltAdd(event,${i},1)">+ ${esc(t("add"))}</button>`);
  return `<div class="label"><div><div class="nm">${esc(BELT_SHORT[i]||p[0])}</div><div class="pr">${pr}</div>${ctl}</div></div>`}
 function updateBeltLabels(){if(!$("labels"))return;const labels=BELT_IDX.map(beltLabel).join("");$("labels").innerHTML=labels+labels}
+/* Belt motion driven by JS, not CSS animation: in Telegram iOS WebView a CSS
+   animation may not start until first interaction/reflow (owner saw a still
+   belt on entry, moving only after opening a product and going back).
+   rAF loop + interval watchdog fallback, started immediately on render. */
+let beltX=0,beltLastTs=0,beltLastTick=0,beltStarted=false;
+function beltStep(now){
+ const dt=beltLastTs?Math.min(120,now-beltLastTs):16;
+ beltLastTs=now;beltLastTick=now;
+ const b=$("belt");if(!b)return;
+ const half=b.scrollWidth/2;if(!(half>0))return;
+ beltX=(beltX+dt*0.013)%half;
+ const tr="translate3d("+(-beltX)+"px,0,0)";
+ b.style.transform=tr;
+ const l=$("labels");if(l)l.style.transform=tr;
+}
+function beltLoop(ts){beltStep(ts);requestAnimationFrame(beltLoop)}
+function startBelt(){
+ if(beltStarted)return;beltStarted=true;
+ try{if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}}catch(e){}
+ requestAnimationFrame(beltLoop);
+ setInterval(()=>{const now=performance.now();
+  if(!document.hidden&&now-beltLastTick>150)beltStep(now)},60);
+ const kick=()=>{beltLastTs=0;beltStep(performance.now())};
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)kick()});
+ window.addEventListener("pageshow",kick);
+ window.addEventListener("focus",kick);
+}
 function beltAdd(ev,i,d){ev.stopPropagation();const k=i+":r";cart[k]=(cart[k]||0)+d;if(cart[k]<=0)delete cart[k];saveCart();if(d>0){toast(t("added"));flyToBasket(ev,i)}}
 function flyToBasket(ev,i){try{const b=$("basketBox");if(!b||!CUT[i])return;const r1=ev.currentTarget.getBoundingClientRect(),r2=b.getBoundingClientRect();
  const img=document.createElement("img");img.src=CUT[i];img.style.cssText=`position:fixed;z-index:95;width:44px;height:44px;object-fit:contain;background:#fffdf8;border-radius:10px;padding:3px;box-sizing:border-box;pointer-events:none;left:${r1.left+r1.width/2-22}px;top:${r1.top-30}px;transition:all .75s cubic-bezier(.3,.7,.4,1);opacity:1`;
@@ -536,7 +560,7 @@ function renderBoutique(){
  $("belt").innerHTML=slots+slots;$("labels").innerHTML=labels+labels;
  $("trustBox").innerHTML=`<h3>${esc(x.trustH)}</h3>${esc(t("hero"))}<br><br>${esc(x.trustP)}`;
  $("shopFoot").innerHTML=`AKENORA JAPAN<br><a href="https://t.me/Akenora_bot">Telegram @Akenora_bot</a> · Instagram DM · <a href="https://wa.me/817089536964">WhatsApp +81 70-8953-6964</a>`;
- updateRitual();
+ updateRitual();startBelt();
 }
 function updateRitual(){
  if(!$("ritualSum"))return;
